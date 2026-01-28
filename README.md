@@ -1,12 +1,12 @@
-# X推文爬虫系统 🚀
+# X账号推文爬虫 🚀
 
-极简的X(Twitter)推文采集和LLM智能总结系统。
+专注抓取**指定账号**最近 24 小时的推文正文和元数据，输出 JSON 文件，适合定时任务每日运行。
 
-## ✨ 核心特性
+## ✨ 功能概览
 
-- 🔥 **推文爬取** - 基于HTTP API的数据采集
-- 🤖 **LLM总结** - 支持OpenRouter多模型智能分析
-- 📝 **用户模板** - 可自定义的提示词模板系统
+- ✅ 指定账号列表批量抓取
+- ✅ 只保留最近 N 小时推文（默认 24 小时）
+- ✅ 输出 JSON（包含推文正文、发布时间、互动统计、媒体信息等）
 
 ## 🚀 快速开始
 
@@ -19,95 +19,111 @@ source venv/bin/activate
 pip install -r requirements.txt
 ```
 
-### 2. 配置
-
-#### 方法1：使用.env文件（推荐）
+### 2. 配置认证
+推荐使用 `.env`：
 ```bash
 cp .env.example .env
-# 编辑.env文件，填入你的配置
+# 编辑 .env 文件，填入认证信息
 ```
 
-#### 方法2：自动提取认证
-```bash
-python auth_setup.py
-```
-自动打开浏览器登录X平台，提取认证信息并保存到 `.env` 和 `config.json`
-
-#### 方法3：使用config.json
+或者使用 `config.json`：
 ```bash
 cp config_template.json config.json
-# 编辑config.json填入配置
+# 编辑 config.json 填入认证信息
 ```
 
 **优先级**: `.env` > `config.json` > 默认值
 
-### 3. 环境变量说明
+### 3. 配置需要抓取的账号
+在 `config.json` 中配置：
+```json
+"user_targets": {
+  "screen_names": ["elonmusk", "tim_cook"],
+  "hours_back": 24,
+  "include_retweets": true,
+  "endpoints": {
+    "user_by_screen_name": "YOUR_USER_BY_SCREEN_NAME_QUERY_ID/UserByScreenName",
+    "user_tweets": "YOUR_USER_TWEETS_QUERY_ID/UserTweets"
+  }
+}
+```
+
+#### 获取 GraphQL Query ID
+1. 登录 X（网页端）并打开开发者工具
+2. 切换到 Network，筛选 `graphql`
+3. 访问任意用户主页，找到 `UserByScreenName` 请求，复制路径中的 `Query ID`
+4. 点击用户时间线加载推文，找到 `UserTweets` 请求，复制 `Query ID`
+
+最终配置示例：
+```
+user_by_screen_name = "N0wQ1dG3XyZabc123/UserByScreenName"
+user_tweets = "QweRty12345AbcDe/UserTweets"
+```
+
+### 4. 运行
+```bash
+# 使用 config.json 中的账号列表
+python run_crawler.py
+
+# 覆盖账号列表
+python run_crawler.py --users elonmusk,tim_cook
+
+# 覆盖回溯小时数
+python run_crawler.py --hours-back 12
+
+# 不包含转推
+python run_crawler.py --no-retweets
+```
+
+## 📊 输出位置
+
+- **输出目录**: `crawler_data/user_recent/`
+- **文件命名**: `screen_name_YYYYMMDD_HHMMSS.json`
+
+示例结构：
+```json
+{
+  "user": {
+    "id": "44196397",
+    "name": "Elon Musk",
+    "screen_name": "elonmusk",
+    "followers_count": 100000000,
+    "verified": true
+  },
+  "since": "2024-01-01T00:00:00+00:00",
+  "until": "2024-01-02T00:00:00+00:00",
+  "tweet_count": 12,
+  "tweets": [
+    {
+      "id": "1234567890",
+      "text": "Hello world",
+      "created_at": "Mon Jan 01 12:00:00 +0000 2024",
+      "lang": "en",
+      "media": [],
+      "stats": {
+        "retweet_count": 10,
+        "favorite_count": 100,
+        "reply_count": 5,
+        "quote_count": 2
+      }
+    }
+  ]
+}
+```
+
+## 🔧 环境变量
+
 ```bash
 # X平台认证
 X_AUTH_TOKEN=your_auth_token
 X_CT0_TOKEN=your_ct0_token
-
-# LLM配置
-OPENROUTER_API_KEY=your_api_key
-OPENAI_MODEL=openai/gpt-4o-mini
+X_BEARER_TOKEN=your_bearer_token
+X_CSRF_TOKEN=your_csrf_token
 
 # 代理配置（可选）
 HTTP_PROXY=http://127.0.0.1:7890
 HTTPS_PROXY=http://127.0.0.1:7890
 ```
-
-### 4. 验证配置
-```bash
-python test_config.py
-```
-
-### 5. 运行爬虫
-```bash
-# 爬取推文并生成用户总结
-python run_crawler.py --count 500 --user-summaries
-
-# 仅为已有数据生成总结
-python run_crawler.py --user-summaries
-
-# 强制覆盖已有总结
-python run_crawler.py --user-summaries --force
-```
-
-## 📋 项目结构
-
-```
-x_crawler/
-├── crawler.py              # 爬虫引擎
-├── summarizer.py           # LLM总结生成器
-├── run_crawler.py          # 命令行入口
-├── config.json             # API认证配置
-├── user_prompt_templates.json # 用户提示词模板
-└── crawler_data/           # 数据存储目录
-```
-
-## 📝 自定义提示词
-
-编辑 `user_prompt_templates.json` 添加用户专属模板：
-
-```json
-{
-  "username": {
-    "template": "你的提示词模板，支持{user_info}和{tweet_content}变量",
-    "description": "模板描述"
-  }
-}
-```
-
-## 📊 数据输出
-
-- **爬虫数据**: `crawler_data/users_daily/username_YYYYMMDD.json`
-- **LLM总结**: `crawler_data/user_summaries/username_YYYYMMDD_summary.md`
-- **提示词缓存**: `prompts/user_daily_username_*.txt`
-
-## 🔧 环境变量
-
-- `OPENROUTER_API_KEY`: OpenRouter API密钥
-- `OPENAI_MODEL`: 指定使用的模型（默认: openai/gpt-4o）
 
 ## 📄 许可
 
