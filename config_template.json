@@ -15,8 +15,13 @@
     "retry_delay": 5,
     "timeout": 30
   },
-  "targets": {
-    "daily_tweet_count": 100,
-    "timeline_types": ["recommended", "following"]
+  "user_targets": {
+    "screen_names": ["elonmusk", "tim_cook"],
+    "hours_back": 24,
+    "include_retweets": true,
+    "endpoints": {
+      "user_by_screen_name": "YOUR_USER_BY_SCREEN_NAME_QUERY_ID/UserByScreenName",
+      "user_tweets": "YOUR_USER_TWEETS_QUERY_ID/UserTweets"
+    }
   }
 }
